@@ -15,12 +15,11 @@ import type { FrameView, GLContext, SceneModule } from "../engine";
 import { prewarmScene } from "../lib/prewarm";
 import { createHomeBag } from "./brand/bag";
 import type { HomeBag } from "./brand/bag";
-import { BRAND_FOV, createCupRow } from "./brand/cups";
+import { BRAND_FOV, createCupRow, CUP_SHADOW_SRC } from "./brand/cups";
 import type { CupRow, CupRowStage } from "./brand/cups";
 import { createBlobTexture, createFloorPool } from "./brand/floor";
 import type { FloorPool } from "./brand/floor";
 import { range, smooth } from "./brand/math";
-import { CUP_EMBLEM_SRC } from "./brand/livery";
 import { readBrandPalette } from "./brand/palette";
 
 const EXPOSURE = 1.02;
@@ -30,12 +29,14 @@ function specLength(id: FrameId) {
   return (FRAMES.find((f) => f.id === id)?.vh ?? 100) / 100;
 }
 
-/** The printed cup emblem; the cups still render (blank) if it fails to load. */
-async function loadCupEmblem() {
+/** The cups' floor shadow artwork; the cups fall back to the soft blob if it fails to load. */
+async function loadCupShadow() {
   try {
-    return await new THREE.ImageLoader().loadAsync(CUP_EMBLEM_SRC);
+    const texture = await new THREE.TextureLoader().loadAsync(CUP_SHADOW_SRC);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
   } catch (error) {
-    console.error("Brand scene: cup emblem failed to load", error);
+    console.error("Brand scene: cup shadow failed to load", error);
     return null;
   }
 }
@@ -49,6 +50,7 @@ export function createBrandModule(): SceneModule {
   let bag: HomeBag | null = null;
   let floor: FloorPool | null = null;
   let blob: THREE.Texture | null = null;
+  let cupShadow: THREE.Texture | null = null;
   let lights: THREE.Light[] = [];
   let disposed = false;
 
@@ -122,8 +124,12 @@ export function createBrandModule(): SceneModule {
 
     async init(ctx) {
       const palette = readBrandPalette();
-      const emblem = await loadCupEmblem();
-      if (disposed) return;
+      cupShadow = await loadCupShadow();
+      if (disposed) {
+        cupShadow?.dispose();
+        cupShadow = null;
+        return;
+      }
 
       scene.environment = ctx.envMap;
       scene.environmentIntensity = 0.45;
@@ -144,7 +150,7 @@ export function createBrandModule(): SceneModule {
       floor = createFloorPool(palette.stone);
       scene.add(floor.mesh);
 
-      cups = createCupRow(ctx, palette, blob, emblem);
+      cups = createCupRow(ctx, palette, blob, cupShadow);
       scene.add(cups.group);
 
       try {
@@ -219,6 +225,7 @@ export function createBrandModule(): SceneModule {
       bag?.dispose();
       floor?.dispose();
       blob?.dispose();
+      cupShadow?.dispose();
       for (const light of lights) {
         light.dispose();
         scene.remove(light);
@@ -227,6 +234,7 @@ export function createBrandModule(): SceneModule {
       bag = null;
       floor = null;
       blob = null;
+      cupShadow = null;
       lights = [];
       scene.environment = null;
       scene.clear();

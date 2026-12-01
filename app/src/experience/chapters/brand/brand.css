@@ -247,6 +247,45 @@
   display: block;
 }
 
+/* The intro: Café #1 in four photographs (one large, three beside it), wider
+ * than a store panel, with a gutter's breathing room before the stores begin. */
+.ch-panel--intro {
+  width: calc(var(--ph) * 2.49);
+  margin-right: max(var(--gutter), env(safe-area-inset-right));
+}
+.ch-intro {
+  display: grid;
+  grid-template-columns: 863fr 329fr 185fr;
+  grid-template-rows: 340fr 214fr;
+  gap: 0.5rem;
+  background: none;
+}
+.ch-intro__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+  background: var(--surface);
+}
+.ch-intro__img--0 {
+  grid-row: 1 / -1;
+  grid-column: 1;
+  margin-right: 0.5rem;
+}
+.ch-intro__img--1 {
+  grid-row: 1;
+  grid-column: 2 / -1;
+}
+.ch-intro__img--2 {
+  grid-row: 2;
+  grid-column: 2;
+}
+.ch-intro__img--3 {
+  grid-row: 2;
+  grid-column: 3;
+}
+
 /* The shelf of bags: the last panel, where the gallery zooms in. */
 .ch-shelf {
   position: relative;
@@ -414,6 +453,29 @@
 .ch-band__of {
   color: color-mix(in srgb, var(--plato-ink) 45%, transparent);
 }
+/* The intro's band: sized to the intro panel by script, it rides with the row. */
+.ch-band--intro {
+  right: auto;
+  will-change: transform;
+}
+.ch-band--main {
+  will-change: transform;
+}
+.ch-band--intro .ch-band__top {
+  grid-template-columns: auto 1fr auto;
+}
+.ch-band__title {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 2vw, 2.1rem);
+  line-height: var(--ch-row);
+  white-space: nowrap;
+}
+.ch-band__sub {
+  font-size: 0.95rem;
+  line-height: var(--ch-row);
+  color: color-mix(in srgb, var(--plato-ink) 66%, transparent);
+  white-space: nowrap;
+}
 .ch-route {
   margin-top: clamp(0.9rem, 2svh, 1.3rem);
   padding: 0 0.5rem 1.35rem;
@@ -464,7 +526,8 @@
       opacity 400ms var(--ease-out-quart),
       color 500ms var(--ease-out-quart);
   }
-  .ch-route__tick[data-active] .ch-route__tick-label {
+  .ch-route__tick[data-active] .ch-route__tick-label,
+  .ch-band--intro .ch-route__tick .ch-route__tick-label {
     opacity: 1;
   }
 }
@@ -929,6 +992,38 @@
   .ch-route {
     padding-bottom: 0.25rem;
   }
+  /* Phones: the intro is one card in the swipe row (main photo over two small
+   * ones); its own band shows while it is the card in view (data-intro). */
+  .ch-f11__inner:not([data-intro]) .ch-band--intro,
+  .ch-f11__inner[data-intro] .ch-band--main {
+    display: none;
+  }
+  .ch-band__sub {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    font-size: 0.875rem;
+  }
+  .ch-panel--intro {
+    margin-right: 0;
+  }
+  .ch-intro {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 3fr 2fr;
+  }
+  .ch-intro__img--0 {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    margin-right: 0;
+  }
+  .ch-intro__img--1 {
+    display: none;
+  }
+  .ch-intro__img--2 {
+    grid-column: 1;
+  }
+  .ch-intro__img--3 {
+    grid-column: 2;
+  }
 
   /* The frame grows with its copy, so frame 13 never covers the Academy card. */
   .frame.ch-f12 {
@@ -1083,5 +1178,12 @@
     right: auto;
     bottom: auto;
     margin: 2rem calc(-1 * var(--gutter)) 0;
+  }
+  .ch-f11__inner:not([data-intro]) .ch-band--intro,
+  .ch-f11__inner[data-intro] .ch-band--main {
+    display: none;
+  }
+  .ch-panel--intro {
+    margin-right: 0;
   }
 }

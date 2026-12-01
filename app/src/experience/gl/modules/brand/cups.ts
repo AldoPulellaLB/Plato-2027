@@ -49,7 +49,7 @@ const CUPS: CupSpec[] = [
   { key: "L", height: 0.89, rTop: 0.312, rBottom: 0.245, tone: "green", sweep: "fall", away: -0.38, spin: -1.7, tilt: 0.05 },
 ];
 
-/** The emblem is printed in plain black on every size, as on the real cups. */
+/** The wordmark is printed in plain black on every size, as on the new cup label. */
 const CUP_INK = "#121212";
 /** How far the lid colour leans from paper toward the deep stone grey (0 = paper white). */
 const LID_SHADE = 0.9;
@@ -71,9 +71,13 @@ const CLOCK_MAX = STAGGER * (CUPS.length - 1) + DROP_TIME;
 /** Release height in world units (about a third of the viewport above the floor). */
 const DROP_HEIGHT = 0.95;
 
-// Key light comes from the upper left, in front: shadows fall back and to the right.
-const SHADOW_DIR = new THREE.Vector2(0.66, -0.75).normalize();
-const SHADOW_SLANT = 0.85; // horizontal shadow travel per unit of height
+/** The floor shadow artwork: one soft ink ellipse, as drawn for the cups (478 x 113). */
+export const CUP_SHADOW_SRC = "/assets/brand/cup-shadow.png";
+/** The artwork's height over its width, as it should read on screen. */
+const SHADOW_ASPECT = 113 / 478;
+/** Shadow width in base diameters: the solid core spans about the base, the soft edge runs past it. */
+const SHADOW_SPAN = 1.6;
+const SHADOW_OPACITY = 0.38;
 
 /** Lid outer profile (lathe, bottom of the skirt up to the centre). */
 function lidProfile(R: number) {
@@ -128,8 +132,8 @@ interface CupParts {
   spinner: THREE.Group;
   materials: THREE.MeshPhysicalMaterial[];
   sipMaterial: THREE.MeshBasicMaterial;
-  contact: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
-  cast: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  /** The floor shadow under the base. */
+  shadow: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   x: number;
 }
 
@@ -153,7 +157,7 @@ export function createCupRow(
   ctx: GLContext,
   palette: BrandPalette,
   blob: THREE.Texture,
-  emblem: HTMLImageElement | null,
+  shadowArt: THREE.Texture | null,
 ): CupRow {
   const group = new THREE.Group();
   group.name = "cup-family";
@@ -175,7 +179,6 @@ export function createCupRow(
       { paper: palette.paper, block, ink: CUP_INK },
       spec.sweep,
       textureWidth,
-      emblem,
     );
     const map = new THREE.CanvasTexture(canvas);
     map.colorSpace = THREE.SRGBColorSpace;
@@ -234,12 +237,12 @@ export function createCupRow(
     pivot.add(spinner);
     group.add(pivot);
 
-    const contact = createShadowDecal(blob, palette.ink, -6);
-    const cast = createShadowDecal(blob, palette.ink, -7);
-    group.add(contact, cast);
+    // The artwork carries its own ink colour; the blob fallback is tinted.
+    const shadow = shadowArt ? createShadowDecal(shadowArt, "#ffffff", -6) : createShadowDecal(blob, palette.ink, -6);
+    group.add(shadow);
 
-    disposables.push(map, wallGeometry, wallMaterial, lidGeometry, lidMaterial, sipMaterial, contact.material, contact.geometry, cast.material, cast.geometry);
-    return { spec, pivot, spinner, materials: [wallMaterial, lidMaterial], sipMaterial, contact, cast, x: 0 };
+    disposables.push(map, wallGeometry, wallMaterial, lidGeometry, lidMaterial, sipMaterial, shadow.material, shadow.geometry);
+    return { spec, pivot, spinner, materials: [wallMaterial, lidMaterial], sipMaterial, shadow, x: 0 };
   });
 
   let rig: Rig = solveRig(BRAND_FOV, PITCH, 6, -0.4, 1.6);
@@ -347,21 +350,18 @@ export function createCupRow(
       cup.sipMaterial.opacity = opacity;
       cup.pivot.visible = opacity > 0.002;
 
-      // Shadows: tight contact blob + a long soft cast toward the back right.
+      // The floor shadow: the artwork centred under the base, turned square to
+      // the camera, and stretched in depth so the low camera sees it in the
+      // artwork's own proportions. It spreads and fades while the cup is in the air.
       const lift = Math.min(1, height / 0.9);
-      const contactScale = spec.rBottom * 2.9 * (1 + lift * 0.9);
-      cup.contact.position.set(cup.x + SHADOW_DIR.x * height * 0.3, 0.002, SHADOW_DIR.y * height * 0.3);
-      cup.contact.scale.set(contactScale, 1, contactScale * 0.92);
-      cup.contact.material.opacity = 0.42 * (1 - lift) ** 2 * opacity;
-
-      const cupHeight = spec.height + LID_TOP - LID_OVERLAP;
-      const castLength = cupHeight * 1.7;
-      const castWidth = spec.rBottom * 2.6;
-      const castOffset = castLength * 0.42 + height * SHADOW_SLANT;
-      cup.cast.position.set(cup.x + SHADOW_DIR.x * castOffset, 0.001, SHADOW_DIR.y * castOffset);
-      cup.cast.rotation.y = Math.atan2(SHADOW_DIR.x, SHADOW_DIR.y);
-      cup.cast.scale.set(castWidth * (1 + lift * 0.6), 1, castLength);
-      cup.cast.material.opacity = 0.17 * (1 - lift * 0.85) * opacity;
+      const dx = camera.position.x - cup.x;
+      const dz = camera.position.z;
+      const elevation = Math.atan2(camera.position.y, Math.hypot(dx, dz));
+      const width = 2 * spec.rBottom * SHADOW_SPAN * (1 + lift * 0.8);
+      cup.shadow.position.set(cup.x, 0.002, 0);
+      cup.shadow.rotation.y = Math.atan2(dx, dz);
+      cup.shadow.scale.set(width, 1, (width * SHADOW_ASPECT) / Math.max(0.08, Math.sin(elevation)));
+      cup.shadow.material.opacity = SHADOW_OPACITY * (1 - lift) ** 2 * opacity;
     });
   };
 

@@ -1,8 +1,7 @@
 // Paper cup livery, painted on a canvas and wrapped on the cup wall.
 // White stock, one bold diagonal colour block (the cup's size colour) and the
-// printed Platō emblem: the philosopher bust in the hanging-sign hexagon with
-// PLATO COFFEE, drawn from the flat emblem artwork in black ink, as on the real
-// 250 / 350 / 500ml cups.
+// PLATŌ wordmark printed across the front in black ink (the new cup label),
+// drawn from the real wordmark paths so it stays crisp at any texture size.
 //
 // Mapping: the wall is a cone (LatheGeometry, phiStart = -PI) so texture u is
 // the angle around the cup (u = 0.5 faces the camera) and v is the height.
@@ -10,8 +9,7 @@
 // through the cone, so the artwork keeps its true proportions on the taper,
 // the way a printed cup blank is pre-distorted.
 
-/** Flat emblem artwork: black ink on transparency, trimmed to the emblem. */
-export const CUP_EMBLEM_SRC = "/assets/brand/cup-emblem.webp";
+import { WORDMARK_LETTERS } from "@/components/site/wordmark";
 
 export interface CupShape {
   /** Wall height (world units). */
@@ -36,17 +34,34 @@ export interface LiveryColours {
 export type BlockSweep = "rise" | "fall";
 
 const TAU = Math.PI * 2;
-/** Emblem width as a fraction of the mid radius (measured on the real cups). */
-const EMBLEM_WIDTH = 0.9;
-/** Never taller than this share of the visible wall. */
-const EMBLEM_MAX_HEIGHT = 0.8;
+/** Wordmark width as arc length, in mid radii: about 70% of the cup's face across, as on the new label. */
+const MARK_WIDTH = 1.7;
+/** The wordmark's centre, as a share of the visible wall's height from the base. */
+const MARK_CENTRE = 0.52;
+/** The wordmark's ink bounds inside its viewBox (the macron's top to the Ō's foot). */
+const MARK_BOX = { x: 0, y: 2.94, w: 1492.68, h: 350.98 };
+
+/** The wordmark in the given ink on a transparent canvas, `width` px wide. */
+function paintWordmark(width: number, ink: string) {
+  const scale = width / MARK_BOX.w;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.ceil(width);
+  canvas.height = Math.ceil(MARK_BOX.h * scale);
+  const g = canvas.getContext("2d")!;
+  g.scale(scale, scale);
+  g.translate(-MARK_BOX.x, -MARK_BOX.y);
+  g.fillStyle = ink;
+  for (const letter of WORDMARK_LETTERS) {
+    for (const d of letter.d) g.fill(new Path2D(d));
+  }
+  return canvas;
+}
 
 export function paintCupLivery(
   shape: CupShape,
   colours: LiveryColours,
   sweep: BlockSweep,
   width: number,
-  emblem: HTMLImageElement | null,
 ) {
   const { height: h, rTop, rBottom, lidOverlap } = shape;
   const rMid = (rTop + rBottom) / 2;
@@ -96,28 +111,17 @@ export function paintCupLivery(
   g.fillStyle = colours.block;
   g.fill(block);
 
-  // 3. The emblem, centred on the front face. Painted one texel row at a time
-  // so each row is pre-squashed for its own radius and the hexagon's sides stay
-  // straight on the tapered wall.
-  if (emblem && emblem.naturalWidth > 0) {
-    const iw = emblem.naturalWidth;
-    const ih = emblem.naturalHeight;
-    let ew = EMBLEM_WIDTH * rMid;
-    let eh = (ew * ih) / iw;
-    if (eh > EMBLEM_MAX_HEIGHT * visible) {
-      eh = EMBLEM_MAX_HEIGHT * visible;
-      ew = (eh * iw) / ih;
-    }
-    const top = 0.5 * visible + eh / 2;
-
-    const ink = document.createElement("canvas");
-    ink.width = iw;
-    ink.height = ih;
-    const ig = ink.getContext("2d")!;
-    ig.drawImage(emblem, 0, 0);
-    ig.globalCompositeOperation = "source-in";
-    ig.fillStyle = colours.ink;
-    ig.fillRect(0, 0, iw, ih);
+  // 3. The wordmark, centred on the front face. Painted one texel row at a time
+  // so each row is pre-squashed for its own radius and the letters stay upright
+  // on the tapered wall.
+  {
+    const ew = MARK_WIDTH * rMid;
+    const eh = (ew * MARK_BOX.h) / MARK_BOX.w;
+    const top = MARK_CENTRE * visible + eh / 2;
+    // Drawn at twice the texels it covers, so the row resampling stays sharp.
+    const ink = paintWordmark(Math.max(256, ew * ky * 2), colours.ink);
+    const iw = ink.width;
+    const ih = ink.height;
 
     g.save();
     g.imageSmoothingEnabled = true;

@@ -124,10 +124,31 @@ function CupFamily() {
 /* ------------------------------------------------------------------ */
 /* Frame 11: same store, local twist                                   */
 
-const STORES = LOCAL_STORES.map((s) => {
-  const branch = BRANCHES.find((b) => b.name === s.name);
-  return { ...s, cafe: branch?.cafe, since: branch?.opened.split(" ").at(-1) };
-});
+/** The opening panel: Café #1 in Irene, where it started, told in four photographs. */
+const IRENE = BRANCHES.find((b) => b.name === "Irene");
+const INTRO = {
+  cafe: IRENE?.cafe ?? 1,
+  since: IRENE?.opened.split(" ").at(-1) ?? "2019",
+  title: "How it all started",
+  line: "Centurion: Irene",
+  label: "Our first Platō",
+  photos: [
+    { src: "/assets/stores/irene-main.jpg", width: 1726, height: 1124, alt: "The first Platō: a timber container café on the lawn in Irene" },
+    { src: "/assets/stores/irene-menu.jpg", width: 1044, height: 680, alt: "The menu board inside the first Platō" },
+    { src: "/assets/stores/irene-bar.jpg", width: 658, height: 428, alt: "Grinders and cups behind the counter" },
+    { src: "/assets/stores/irene-kiosk.jpg", width: 370, height: 428, alt: "The container café from the side" },
+  ],
+};
+/** Decorative stops on the intro band's route (only the first is named). */
+const INTRO_STOPS = 5;
+
+/** The stores that follow the intro, in café-number order. */
+const STORES = LOCAL_STORES.filter((s) => s.name !== "Irene")
+  .map((s) => {
+    const branch = BRANCHES.find((b) => b.name === s.name);
+    return { ...s, cafe: branch?.cafe, since: branch?.opened.split(" ").at(-1) };
+  })
+  .sort((a, b) => (a.cafe ?? Infinity) - (b.cafe ?? Infinity));
 const N = STORES.length;
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -141,12 +162,15 @@ function Stores() {
     const stopTitle = reduced ? () => {} : playOn(ScrollTrigger, frame, "top 60%", setTitleIn);
     const track = el.querySelector<HTMLElement>(".ch-track")!;
     const scroller = el.querySelector<HTMLElement>(".ch-track-wrap")!;
-    const panels = Array.from(el.querySelectorAll<HTMLElement>(".ch-panel"));
+    const panels = Array.from(el.querySelectorAll<HTMLElement>(".ch-panel:not(.ch-panel--intro)"));
+    const intro = el.querySelector<HTMLElement>(".ch-panel--intro");
+    const mainBand = el.querySelector<HTMLElement>(".ch-band--main")!;
+    const introBand = el.querySelector<HTMLElement>(".ch-band--intro");
     const shelf = el.querySelector<HTMLElement>(".ch-shelf")!;
     const shelfZoom = el.querySelector<HTMLElement>(".ch-shelf__zoom");
-    const route = el.querySelector<HTMLElement>(".ch-route__line")!;
-    const pin = el.querySelector<HTMLElement>(".ch-route__pin")!;
-    const ticks = Array.from(el.querySelectorAll<HTMLElement>(".ch-route__tick"));
+    const route = mainBand.querySelector<HTMLElement>(".ch-route__line")!;
+    const pin = mainBand.querySelector<HTMLElement>(".ch-route__pin")!;
+    const ticks = Array.from(mainBand.querySelectorAll<HTMLElement>(".ch-route__tick"));
     const fadeable = Array.from(el.querySelectorAll<HTMLElement>(".ch-f11__head, .ch-band"));
     const images = panels.map((p) => p.querySelector<HTMLElement>(".ch-panel__img"));
     let active = -1;
@@ -179,6 +203,10 @@ function Stores() {
           }
         });
         setActive(best);
+        // While the Café #1 card is the one in view, its own band stands in for the store band.
+        const introD = intro ? Math.abs(intro.offsetLeft + intro.offsetWidth / 2 - centre) : Infinity;
+        if (introD < bestD) el.dataset.intro = "";
+        else delete el.dataset.intro;
         // The pin rides the route between store ticks, in step with the swipe.
         const u = Math.max(
           0,
@@ -198,6 +226,7 @@ function Stores() {
         scroller.removeEventListener("scroll", onScroll);
         window.removeEventListener("resize", onScroll);
         scroller.removeAttribute("tabindex");
+        delete el.dataset.intro;
         pin.style.removeProperty("transform");
       };
     }
@@ -208,8 +237,12 @@ function Stores() {
     let first = 0;
     let last = 1;
     let routeW = 0;
+    /** The intro panel's right edge at rest: its band ends there, and the store band picks up. */
+    let introRight = 0;
     const measure = () => {
       const vw = window.innerWidth;
+      introRight = intro ? intro.offsetLeft + intro.offsetWidth : 0;
+      if (introBand) introBand.style.width = `${introRight}px`;
       centres = panels.map((p) => p.offsetLeft + p.offsetWidth / 2);
       maxX = Math.max(0, shelf.offsetLeft + shelf.offsetWidth / 2 - vw / 2);
       first = centres[0] ?? 0;
@@ -225,6 +258,10 @@ function Stores() {
       const t = easeInOutCubic(range(p, 0.02, 0.82)) * 0.15 + range(p, 0.02, 0.82) * 0.85;
       const x = -maxX * t;
       track.style.transform = `translate3d(${x.toFixed(2)}px, 0, 0)`;
+      // The intro band rides with its panel; the store band follows it in, then
+      // holds on screen while the stores pass behind it.
+      if (introBand) introBand.style.transform = `translate3d(${x.toFixed(2)}px, 0, 0)`;
+      mainBand.style.transform = `translate3d(${Math.max(0, introRight + x).toFixed(2)}px, 0, 0)`;
       const cx = vw / 2 - x;
       let best = 0;
       let bestD = Infinity;
@@ -262,6 +299,9 @@ function Stores() {
       ScrollTrigger.removeEventListener("refreshInit", measure);
       track.style.removeProperty("transform");
       pin.style.removeProperty("transform");
+      mainBand.style.removeProperty("transform");
+      introBand?.style.removeProperty("transform");
+      introBand?.style.removeProperty("width");
       shelfZoom?.style.removeProperty("transform");
       for (const f of fadeable) f.style.removeProperty("opacity");
       for (const img of images) img?.style.removeProperty("transform");
@@ -286,6 +326,30 @@ function Stores() {
 
         <div aria-label="Platō stores" className="ch-track-wrap" role="region">
           <ol className="ch-track">
+            <li className="ch-panel ch-panel--intro">
+              <div className="ch-panel__frame ch-intro">
+                {INTRO.photos.map((p, k) => (
+                  <img
+                    alt={p.alt}
+                    className={`ch-intro__img ch-intro__img--${k}`}
+                    decoding="async"
+                    height={p.height}
+                    key={p.src}
+                    loading={k === 0 ? "eager" : "lazy"}
+                    src={p.src}
+                    width={p.width}
+                  />
+                ))}
+              </div>
+              <div className="ch-panel__tag">
+                <span className="t-num">Café #{pad(INTRO.cafe)}</span>
+                <span className="ch-panel__since">Since {INTRO.since}</span>
+              </div>
+              <p className="ch-panel__caption">
+                <span className="ch-panel__name">{INTRO.title}</span>
+                <span className="ch-panel__line">{INTRO.line}</span>
+              </p>
+            </li>
             {STORES.map((s, i) => (
               <li className="ch-panel" key={s.name} style={{ "--i": i } as CSSProperties}>
                 <div className="ch-panel__frame">
@@ -352,7 +416,7 @@ function Stores() {
         </div>
 
         {/* The counter band: fixed on screen while the stores move behind it. */}
-        <div className="ch-band" aria-hidden="true">
+        <div className="ch-band ch-band--main" aria-hidden="true">
           <div className="ch-band__top">
             <svg className="ch-band__mark" fill="none" viewBox="0 0 24 24">
               <path
@@ -406,6 +470,32 @@ function Stores() {
                   />
                 </svg>
               </span>
+            </div>
+          </div>
+          <div className="ch-band__edge" />
+        </div>
+
+        {/* The intro's own band: it rides with the Café #1 panel, then the store band takes over. */}
+        <div className="ch-band ch-band--intro" aria-hidden="true">
+          <div className="ch-band__top">
+            <svg className="ch-band__mark" fill="none" viewBox="0 0 24 24">
+              <path
+                d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"
+                stroke="currentColor"
+                strokeWidth="1.5"
+              />
+              <circle cx="12" cy="10" r="2.2" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
+            <span className="ch-band__title">{INTRO.title}</span>
+            <span className="ch-band__sub">{INTRO.line}</span>
+          </div>
+          <div className="ch-route">
+            <div className="ch-route__line">
+              {Array.from({ length: INTRO_STOPS }, (_, i) => (
+                <span className="ch-route__tick" key={i} style={{ "--u": i / (INTRO_STOPS - 1) } as CSSProperties}>
+                  {i === 0 ? <span className="ch-route__tick-label">{INTRO.label}</span> : null}
+                </span>
+              ))}
             </div>
           </div>
           <div className="ch-band__edge" />

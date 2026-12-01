@@ -36,8 +36,10 @@ const PATCH = { x: 0.352, y: 0.485, w: 0.15, h: 0.27, tilt: -3 };
 /** The clip plays over this share of f08's scroll; its last frame holds for the rest. */
 const PLAYED = 1 - (scrollScrubScenes[2]?.hold ?? 0);
 /** f08 progress over which the note writes itself (the name, the two lines, then the
- * mark): from frame 184 of 231, when the cup has settled, to the clip's last frame. */
-const WRITE_FROM = (184 / 231) * PLAYED;
+ * mark): from frame 144 of 231, the cup turned round but the hands still around it
+ * (they let go from about 150), to the clip's last frame. The cup holds its place
+ * from 144 on, so the note stays pinned to the paper. */
+const WRITE_FROM = (140 / 227) * PLAYED;
 // A hair short of the end: the engine never seeks past 99.9% of the clip.
 const WRITE_TO = 0.995 * PLAYED;
 

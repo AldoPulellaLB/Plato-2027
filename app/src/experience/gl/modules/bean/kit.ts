@@ -1,6 +1,8 @@
 // Shared resources and per-bean helpers for the chapter-one sets.
 import * as THREE from "three";
 
+import type { BeanTextures } from "../../lib/bean";
+
 import { hash, shash } from "./util";
 
 export interface FilmState {
@@ -18,8 +20,10 @@ export interface FilmState {
 export interface Kit {
   isMobile: boolean;
   envMap: THREE.Texture;
+  /** The three modelled beans in one geometry (see lib/bean.ts). */
   beanGeo: THREE.BufferGeometry;
-  beanNoise: THREE.Texture;
+  /** Detail and normal maps for the beans; null if they failed to load. */
+  beanTex: BeanTextures | null;
   brushed: THREE.Texture;
   glow: THREE.Texture;
   smoke: THREE.Texture;

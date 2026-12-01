@@ -10,7 +10,7 @@ import * as THREE from "three";
 
 import { roastColor } from "../../../story";
 import type { FrameView, GLContext } from "../../engine";
-import { createBeanGeometry, rand } from "../../lib/bean";
+import { BEAN_HALF_THICKNESS, createBeanGeometry, dressBean, loadBeanTextures, rand } from "../../lib/bean";
 import { BRAND_FOV } from "./cups";
 import { createInstancedShadowMaterial, createShadowDecal } from "./floor";
 import type { FloorPool } from "./floor";
@@ -30,8 +30,8 @@ const BOUNCE_KEEP = 0.62;
 const ROLL_KEEP = 0.5;
 const FRICTION = 1.2;
 const BEAN_LENGTH = 0.08;
-/** Half thickness of a bean at scale 1 (createBeanGeometry thickness 0.5). */
-const BEAN_HALF = 0.25 * BEAN_LENGTH;
+/** Half thickness of a bean at scale 1. */
+const BEAN_HALF = BEAN_HALF_THICKNESS * BEAN_LENGTH;
 const SPIN_RADIUS = 0.026;
 /** Seconds a bean takes to tip up and over the lip. */
 const POP = 0.14;
@@ -199,8 +199,12 @@ export async function createHomeBag(ctx: GLContext, palette: BrandPalette, blob:
   /* The beans                                                         */
 
   const count = ctx.isMobile ? 48 : 96;
-  const beanGeometry = createBeanGeometry({ segments: ctx.isMobile ? 16 : 24 });
-  const beanMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0, envMapIntensity: 0.75 });
+  const beanGeometry = createBeanGeometry();
+  const beanTex = await loadBeanTextures(ctx.isMobile, ctx.renderer.capabilities.getMaxAnisotropy());
+  const beanMaterial = dressBean(
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0, envMapIntensity: 0.75 }),
+    beanTex,
+  );
   const beans = new THREE.InstancedMesh(beanGeometry, beanMaterial, count);
   beans.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   beans.frustumCulled = false;
@@ -213,6 +217,7 @@ export async function createHomeBag(ctx: GLContext, palette: BrandPalette, blob:
   }
   group.add(beans);
   disposables.push(beanGeometry, beanMaterial);
+  if (beanTex) disposables.push(beanTex.detail, beanTex.normal);
 
   const shadowGeometry = new THREE.PlaneGeometry(1, 1);
   shadowGeometry.rotateX(-Math.PI / 2);

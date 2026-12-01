@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { FIRST_CRACK_AT, roastColor } from "../../../story";
 
 import type { FilmState, Kit } from "./kit";
+import { dressBean } from "../../lib/bean";
 import { composeBean, makeBeanParams, makeInstanced, steelMaterial, varyColors } from "./kit";
 import { HOPPER_RIM_RADIUS, HOPPER_RIM_TUBE } from "./pour";
 import { SpriteBatch } from "./sprites";
@@ -129,11 +130,10 @@ export function createDrumSet(kit: Kit, warm: THREE.PointLight): DrumSet {
     color: new THREE.Color().setRGB(0.56, 0.63, 0.42, THREE.SRGBColorSpace),
     roughness: 0.75,
     metalness: 0,
-    bumpMap: kit.beanNoise,
-    bumpScale: 1.3,
     envMap: kit.envMap,
     envMapIntensity: 0.3,
   });
+  dressBean(roastMat, kit.beanTex);
   const beans = makeInstanced(kit.beanGeo, roastMat, n);
   varyColors(beans, n, 11, 0.14, 0.9);
   const params = makeBeanParams(n, 12, 0.24, 0.3);

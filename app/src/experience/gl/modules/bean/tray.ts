@@ -10,6 +10,7 @@ import { roastColor } from "../../../story";
 import type { Grid } from "./cups";
 import { morphProgress } from "./cups";
 import type { FilmState, Kit } from "./kit";
+import { dressBean } from "../../lib/bean";
 import { hideInstance, makeInstanced, steelMaterial, varyColors } from "./kit";
 import { SpriteBatch } from "./sprites";
 import { perforationTexture, trayShadeTexture } from "./textures";
@@ -121,11 +122,10 @@ export function createTraySet(kit: Kit): TraySet {
     color: new THREE.Color().setRGB(r0, g0, b0, THREE.SRGBColorSpace),
     roughness: 0.5,
     metalness: 0,
-    bumpMap: kit.beanNoise,
-    bumpScale: 1.2,
     envMap: kit.envMap,
     envMapIntensity: 0.42,
   });
+  dressBean(beanMat, kit.beanTex);
   const beanBase = beanMat.color.clone();
   const beans = makeInstanced(kit.beanGeo, beanMat, n);
   beans.castShadow = true;

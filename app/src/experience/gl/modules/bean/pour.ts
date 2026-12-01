@@ -5,6 +5,7 @@
 import * as THREE from "three";
 
 import type { FilmState, Kit } from "./kit";
+import { dressBean } from "../../lib/bean";
 import { composeBean, hideInstance, makeBeanParams, makeInstanced, steelMaterial, varyColors } from "./kit";
 import type { Shot } from "./rig";
 import { shotQuaternion } from "./rig";
@@ -82,11 +83,10 @@ export function createPourSet(kit: Kit): PourSet {
     color: new THREE.Color().setRGB(0.47, 0.52, 0.35, THREE.SRGBColorSpace),
     roughness: 0.66,
     metalness: 0,
-    bumpMap: kit.beanNoise,
-    bumpScale: 2,
     envMap: kit.envMap,
     envMapIntensity: 0.14,
   });
+  dressBean(greenMat, kit.beanTex, 1.1);
   const beans = makeInstanced(kit.beanGeo, greenMat, total);
   varyColors(beans, total, 3, 0.16, 0.8);
   {

@@ -1,6 +1,7 @@
 // Frame f05: one taste, everywhere. Coffee cups seen from above (the client's
 // top-view photographs: black, crema, latte, flat white, cappuccino), popping in
-// across a grid (15 x 10 desktop, 4 x 6 mobile) from the centre out, one pulse
+// across a grid (15 x 10 desktop, spelling "150" in milky cups on dark ones;
+// 4 x 6 mobile, mixed) from the centre out, one pulse
 // when the grid is full, then the camera dives into the centre cup (Focus.png,
 // the black coffee), which softens as it fills the screen.
 import * as THREE from "three";
@@ -34,6 +35,28 @@ const CUP_TYPES = [
   { src: "/assets/cups/cup-flatwhite.webp", weight: 0.12 },
   { src: "/assets/cups/cup-cappuccino.webp", weight: 0.12 },
 ] as const;
+/** Dark coffees (the field) and milky ones (the numerals), as indices into CUP_TYPES. */
+const DARK_TYPES = [0] as const;
+const LIGHT_TYPES = [2, 3, 4] as const;
+
+/**
+ * The desktop grid spells "150" in milky cups on a field of dark ones. Glyphs are
+ * 8 rows tall, set on rows 1..8; each entry is a glyph and its first column.
+ * The "1" sits off the left edge, which the headline scrim dims.
+ */
+const NUMERAL_GLYPHS: { col: number; rows: string[] }[] = [
+  { col: 2, rows: [".#", "##", ".#", ".#", ".#", ".#", ".#", ".#"] },
+  { col: 5, rows: ["####", "#...", "#...", "###.", "...#", "...#", "#..#", ".##."] },
+  { col: 10, rows: [".##.", "#..#", "#..#", "#..#", "#..#", "#..#", "#..#", ".##."] },
+];
+const NUMERAL_TOP = 1;
+
+/** Whether slot (r, c) of the 15 x 10 grid is part of the "150". */
+function isNumeral(r: number, c: number) {
+  const gr = r - NUMERAL_TOP;
+  return NUMERAL_GLYPHS.some((g) => g.rows[gr]?.[c - g.col] === "#");
+}
+
 /** The focus cup (the dive target) is the black coffee; this is its blurred copy. */
 const FOCUS_TYPE = 0;
 const FOCUS_BLUR_SRC = "/assets/cups/cup-black-blur.webp";
@@ -199,14 +222,15 @@ export function createCupSet(kit: Kit, origin: THREE.Vector3): CupSet {
   const slotYaw = new Float32Array(MAX_CUPS);
   for (let i = 0; i < MAX_CUPS; i += 1) slotYaw[i] = hash(i, 152) * TAU;
 
-  function pickType(j: number) {
-    const total = CUP_TYPES.reduce((sum, type) => sum + type.weight, 0);
+  /** A weighted pick among the given photographs (all of them by default). */
+  function pickType(j: number, from: readonly number[] = CUP_TYPES.map((_, t) => t)) {
+    const total = from.reduce((sum, t) => sum + CUP_TYPES[t].weight, 0);
     let r = hash(j, 151) * total;
-    for (let t = 0; t < CUP_TYPES.length; t += 1) {
+    for (const t of from) {
       r -= CUP_TYPES[t].weight;
       if (r <= 0) return t;
     }
-    return 0;
+    return from[0];
   }
 
   function layout(gridShot: Shot, aspect: number, isMobile: boolean) {
@@ -229,7 +253,24 @@ export function createCupSet(kit: Kit, origin: THREE.Vector3): CupSet {
     grid.dotY = grid.floorY + 0.01;
     const cc = Math.floor((cols - 1) / 2);
     const rc = Math.floor((rows - 1) / 2);
+    // Desktop spells "150"; the phone grid (4 x 6) is too small to, and stays mixed.
+    const spell = cols === 15 && rows === 10;
     grid.centre = rc * cols + cc;
+    if (spell) {
+      // The dive needs a black cup: the nearest field cup to the middle (the exact middle is the 5's stroke).
+      let best = Infinity;
+      for (let r = 0; r < rows; r += 1) {
+        for (let c = 0; c < cols; c += 1) {
+          const d = Math.hypot(c - (cols - 1) / 2, r - (rows - 1) / 2);
+          if (!isNumeral(r, c) && d < best) {
+            best = d;
+            grid.centre = r * cols + c;
+          }
+        }
+      }
+    }
+    const centreC = grid.centre % cols;
+    const centreR = Math.floor(grid.centre / cols);
     const tx = gridShot.tx - origin.x;
     const tz = gridShot.tz - origin.z;
     const order: { j: number; d: number }[] = [];
@@ -242,7 +283,7 @@ export function createCupSet(kit: Kit, origin: THREE.Vector3): CupSet {
         grid.local[j * 3] = tx + grid.right.x * x + grid.up.x * y;
         grid.local[j * 3 + 1] = grid.floorY;
         grid.local[j * 3 + 2] = tz + grid.right.z * x + grid.up.z * y;
-        const d = Math.hypot(c - cc, (r - rc) * 1.08) + (j === grid.centre ? -1 : hash(j, 132) * 0.9);
+        const d = Math.hypot(c - centreC, (r - centreR) * 1.08) + (j === grid.centre ? -1 : hash(j, 132) * 0.9);
         order.push({ j, d });
       }
     }
@@ -251,7 +292,11 @@ export function createCupSet(kit: Kit, origin: THREE.Vector3): CupSet {
     order.forEach(({ j }, rank) => {
       grid.start[j] = CUPS.fillStart + ((CUPS.fillEnd - CUPS.fillStart) * rank) / Math.max(1, n - 1);
     });
-    for (let j = 0; j < n; j += 1) slotType[j] = j === grid.centre ? OWN_MESH : pickType(j);
+    for (let j = 0; j < n; j += 1) {
+      if (j === grid.centre) slotType[j] = OWN_MESH;
+      else if (!spell) slotType[j] = pickType(j);
+      else slotType[j] = pickType(j, isNumeral(Math.floor(j / cols), j % cols) ? LIGHT_TYPES : DARK_TYPES);
+    }
     // Each slot lives in its own photograph's batch; every other batch keeps it hidden.
     for (const mesh of cups) {
       for (let j = 0; j < MAX_CUPS; j += 1) hideInstance(mesh, j);

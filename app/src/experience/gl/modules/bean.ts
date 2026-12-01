@@ -16,7 +16,7 @@ import * as THREE from "three";
 import { FIRST_CRACK_AT, roastBackground } from "../../story";
 import type { FrameId } from "../../story";
 import type { FrameView, GLContext, SceneModule } from "../engine";
-import { createBeanGeometry, createBeanNoiseTexture } from "../lib/bean";
+import { createBeanGeometry, loadBeanTextures } from "../lib/bean";
 import { prewarmScene } from "../lib/prewarm";
 import type { CupSet } from "./bean/cups";
 import { createCupSet } from "./bean/cups";
@@ -272,15 +272,17 @@ export function createBeanModule(): SceneModule {
     async init(ctx: GLContext) {
       const mob = ctx.isMobile;
       state.reduced = ctx.reduced;
+      const maxAnisotropy = ctx.renderer.capabilities.getMaxAnisotropy();
+      const beanTex = await loadBeanTextures(mob, maxAnisotropy);
       const kit: Kit = {
         isMobile: mob,
         envMap: ctx.envMap,
-        beanGeo: createBeanGeometry({ segments: mob ? 18 : 26 }),
-        beanNoise: createBeanNoiseTexture(128),
+        beanGeo: createBeanGeometry(),
+        beanTex,
         brushed: brushedTexture(),
         glow: glowTexture(),
         smoke: smokeTexture(),
-        maxAnisotropy: ctx.renderer.capabilities.getMaxAnisotropy(),
+        maxAnisotropy,
       };
       const fog = new THREE.FogExp2(0x010e08, 0.034);
       scene.fog = fog;
@@ -423,7 +425,8 @@ export function createBeanModule(): SceneModule {
       grade.dispose();
       rig.dispose();
       kit.beanGeo.dispose();
-      kit.beanNoise.dispose();
+      kit.beanTex?.detail.dispose();
+      kit.beanTex?.normal.dispose();
       kit.brushed.dispose();
       kit.glow.dispose();
       kit.smoke.dispose();
