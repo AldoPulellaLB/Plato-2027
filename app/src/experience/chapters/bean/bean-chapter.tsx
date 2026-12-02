@@ -443,8 +443,81 @@ function Roast() {
 /* ------------------------------------------------------------------ */
 /* Frame 04: first crack and the cooling tray                          */
 
+/** The Blank roastery mark (from the client's Figma), letter by letter: each letter's
+ * outline, its place in the final diamond, and its column in the "B L A N K" row the
+ * animation starts from. L, A and N appear twice; one copy of each rises, one drops. */
+const BLANK_ROW_Y = 136.55;
+const BLANK_LETTERS: { d: string; x: number; y: number; col: number }[] = [
+  { col: 0, x: 0, y: 136.55, d: "M0 34.86V0h12.32c6.36 0 10.01 3.31 10.01 9.07 0 2.75-1.42 5.33-3.66 6.71 3.38 1.55 5.38 4.74 5.38 8.63 0 6.45-4.19 10.45-10.94 10.45H0Zm12.46-4.57c4.48 0 6.66-1.92 6.66-5.88s-2.18-5.83-6.66-5.83H4.77v11.7h7.69Zm-.24-16.27c3.3 0 5.19-1.71 5.19-4.69S15.57 4.58 12.22 4.58H4.77v9.44h7.45Z" },
+  { col: 1, x: 61.79, y: 68.28, d: "M0 34.85V0h4.77v30.28h17.55v4.57H0Z" },
+  { col: 1, x: 61.79, y: 204.83, d: "M0 34.86V0h4.77v30.29h17.55v4.57H0Z" },
+  { col: 2, x: 116.07, y: 0, d: "M24.3 34.86 21.2 25.67H8.05l-3.1 9.19H0L12.4 0h4.44l12.4 34.86H24.3Zm-4.68-13.77-5-14.58-5 14.58h10Z" },
+  { col: 2, x: 116.07, y: 273.11, d: "M24.3 34.86 21.2 25.67H8.05l-3.1 9.19H0L12.4 0h4.44l12.4 34.86H24.3Zm-4.68-13.76-5-14.58-5 14.58h10Z" },
+  { col: 3, x: 178.7, y: 68.28, d: "M18.82 34.85 4.77 8.95v25.9H0V0h5.07l14.05 25.9V0h4.77v34.85h-5.07Z" },
+  { col: 3, x: 178.7, y: 204.83, d: "M18.82 34.86 4.77 8.96v25.9H0V0h5.07l14.05 25.89V0h4.77v34.86h-5.07Z" },
+  { col: 4, x: 240, y: 136.55, d: "M18.85 34.86 4.77 17.99v16.87H0V0h4.77v13.48L17.63 0h6.27L8.83 15.72l16.11 19.14h-6.09Z" },
+];
+
+function BlankLogo() {
+  return (
+    <svg aria-label="Blank" className="ch-blank" role="img" viewBox="0 0 265 308" fill="currentColor">
+      {BLANK_LETTERS.map((l, i) => (
+        <g className="ch-blank__l" data-col={l.col} data-dy={(BLANK_ROW_Y - l.y).toFixed(2)} key={i}>
+          <path d={l.d} transform={`translate(${l.x} ${l.y})`} />
+        </g>
+      ))}
+    </svg>
+  );
+}
+
 function CoolingTray() {
   const ref = useRef<HTMLDivElement>(null);
+
+  // A darker ground for the tray: the page dips toward near-black as f04 arrives
+  // and eases back to the roasted brown of "one taste" (f05) as it hands over.
+  // Colour, not movement, so it runs under reduced motion too.
+  useEffect(() => {
+    const tray = ref.current?.closest("section");
+    if (!tray) return;
+    const root = document.documentElement;
+    const shade = [0, 0, 0];
+    const shade2 = [0, 0, 0];
+    let lastStep = -1;
+    const ease = (t: number) => t * t * (3 - 2 * t);
+    const dip = (q: number) => {
+      const d = ease(range(q, 0, 0.35)) * (1 - ease(range(q, 0.55, 1)));
+      const step = Math.round(d * 400);
+      if (step === lastStep) return;
+      lastStep = step;
+      story.trayDark = d;
+      roastBackground(1, shade);
+      roastBackground2(1, shade2);
+      root.style.setProperty("--plato-roast", `rgb(${shade[0]} ${shade[1]} ${shade[2]})`);
+      root.style.setProperty("--plato-roast-2", `rgb(${shade2[0]} ${shade2[1]} ${shade2[2]})`);
+    };
+    // Read from the frame's live position (not cached trigger offsets, which go
+    // stale while the page above is still settling): 0 as its top reaches 85% of
+    // the viewport, 1 as its bottom leaves the top, which is where f05 pins.
+    let raf = 0;
+    const read = () => {
+      raf = 0;
+      const r = tray.getBoundingClientRect();
+      const lead = 0.85 * window.innerHeight;
+      dip(Math.min(1, Math.max(0, (lead - r.top) / (r.height + lead))));
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(read);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    read();
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      story.trayDark = 0;
+    };
+  }, []);
 
   useScrollScene(ref, ({ el, gsap, ScrollTrigger, reduced }) => {
     if (reduced) return;
@@ -464,33 +537,64 @@ function CoolingTray() {
         invalidateOnRefresh: true,
       },
     });
-    return stopReveal;
+
+    // The Blank mark, scrubbed with the scroll: B L A N K fades in left to right on
+    // one row, then the doubled L, A and N part, one copy up and one down, into the diamond.
+    const letters = Array.from(el.querySelectorAll<SVGGElement>(".ch-blank__l")).map((g) => ({
+      g,
+      col: Number(g.dataset.col),
+      dy: Number(g.dataset.dy),
+    }));
+    const inOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const draw = (q: number) => {
+      const split = inOut(range(q, 0.58, 0.95));
+      for (const l of letters) {
+        const a = range(q, 0.04 + l.col * 0.07, 0.24 + l.col * 0.07);
+        l.g.style.opacity = (a * a * (3 - 2 * a)).toFixed(3);
+        l.g.style.transform = `translate(0px, ${(l.dy * (1 - split)).toFixed(2)}px)`;
+      }
+    };
+    const logo = ScrollTrigger.create({
+      trigger: frame,
+      start: "top 75%",
+      end: "top -20%",
+      onUpdate: (self) => draw(self.progress),
+      onRefresh: (self) => draw(self.progress),
+    });
+    draw(logo.progress);
+
+    return () => {
+      stopReveal();
+      logo.kill();
+      for (const l of letters) {
+        l.g.style.removeProperty("opacity");
+        l.g.style.removeProperty("transform");
+      }
+    };
   });
 
   return (
     <Frame className="ch-frame ch-f04" id="f04" stageClassName="ch-stage ch-f04__stage">
       <div className="ch-f04__copy" ref={ref}>
-        <p className="ch-f04__kicker t-label">
-          <span className="ch-f04__line" style={{ "--i": 0 } as CSSProperties}>
-            <span className="ch-f04__in">Roasted at Blank</span>
-          </span>
-        </p>
-        <h2 className="t-statement ch-f04__h">
-          <span className="ch-f04__line" style={{ "--i": 1 } as CSSProperties}>
-            <span className="ch-f04__in">Roasted by our </span>
-          </span>
-          <span className="ch-f04__line" style={{ "--i": 2 } as CSSProperties}>
-            <span className="ch-f04__in">own roastery.</span>
-          </span>
-        </h2>
-        <p className="ch-f04__detail">
-          <span className="ch-f04__line" style={{ "--i": 3 } as CSSProperties}>
-            <span className="ch-f04__in">
-              <span className="ch-f04__rule" aria-hidden="true" />
-              Medium roast. 100% Arabica.
+        <BlankLogo />
+        <div className="ch-f04__text">
+          <h2 className="t-statement ch-f04__h">
+            <span className="ch-f04__line" style={{ "--i": 0 } as CSSProperties}>
+              <span className="ch-f04__in">Roasted by our </span>
             </span>
-          </span>
-        </p>
+            <span className="ch-f04__line" style={{ "--i": 1 } as CSSProperties}>
+              <span className="ch-f04__in">own roastery.</span>
+            </span>
+          </h2>
+          <p className="ch-f04__detail">
+            <span className="ch-f04__line" style={{ "--i": 2 } as CSSProperties}>
+              <span className="ch-f04__in">
+                <span className="ch-f04__rule" aria-hidden="true" />
+                Medium roast. 100% Arabica.
+              </span>
+            </span>
+          </p>
+        </div>
       </div>
     </Frame>
   );

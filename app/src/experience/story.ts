@@ -11,7 +11,7 @@ export type StoryTheme = "roast" | "paper" | "forest";
 
 export type FrameId =
   | "f01" | "f02" | "f03" | "f04" | "f05" | "f06" | "f07"
-  | "f08" | "f09" | "f10" | "f11" | "f12" | "f13" | "f14";
+  | "f08" | "f09" | "f10a" | "f10" | "f11" | "f12" | "f13" | "f14";
 
 export interface FrameSpec {
   id: FrameId;
@@ -40,6 +40,7 @@ export const FRAMES: FrameSpec[] = [
   { id: "f07", chapter: "pour", vh: 200, pinned: true, theme: "roast", title: "The pour opens into light" },
   { id: "f08", chapter: "pour", vh: 250, pinned: true, theme: "paper", title: "The barista knows your name" },
   { id: "f09", chapter: "pour", vh: 250, pinned: false, theme: "paper", title: "Community included" },
+  { id: "f10a", chapter: "brand", vh: 180, pinned: true, theme: "paper", title: "Humble beginnings" },
   { id: "f10", chapter: "brand", vh: 150, pinned: true, theme: "paper", title: "The cup family" },
   { id: "f11", chapter: "brand", vh: 300, pinned: true, theme: "paper", title: "Same store, local twist" },
   { id: "f12", chapter: "brand", vh: 120, pinned: false, theme: "paper", title: "Take Platō home" },
@@ -61,6 +62,8 @@ export const story = {
   velocity: 0,
   /** Pointer in normalised device coords (-1..1). */
   pointer: { x: 0, y: 0 },
+  /** 0..1: how far the page has dipped to the cooling tray's darker ground (f04; set by chapters/bean). */
+  trayDark: 0,
 };
 
 interface Snapshot {
@@ -220,12 +223,19 @@ function mixInto(a: readonly number[], b: readonly number[], t: number, out: num
   return out;
 }
 
-/** Page background (sRGB 0..255) for f03 progress. Pass `out` to avoid allocating per frame. */
+/** The cooling tray's darker ground (f04), and its companion shade. */
+const TRAY_BG: readonly [number, number, number] = [6, 4, 3];
+const TRAY_BG2: readonly [number, number, number] = [13, 11, 9];
+
+/** Page background (sRGB 0..255) for f03 progress, dipped toward the tray's darker
+ * ground by story.trayDark. Pass `out` to avoid allocating per frame. */
 export function roastBackground(p: number, out: number[] = [0, 0, 0]) {
-  return mixInto(heroTheme().roast, ROAST_BG_TO, roastBackgroundMix(p), out);
+  mixInto(heroTheme().roast, ROAST_BG_TO, roastBackgroundMix(p), out);
+  return story.trayDark > 0 ? mixInto(out, TRAY_BG, story.trayDark, out) : out;
 }
 
-/** Companion shade (sRGB 0..255) for f03 progress. */
+/** Companion shade (sRGB 0..255) for f03 progress (and the tray dip). */
 export function roastBackground2(p: number, out: number[] = [0, 0, 0]) {
-  return mixInto(heroTheme().roast2, ROAST_BG2_TO, roastBackgroundMix(p), out);
+  mixInto(heroTheme().roast2, ROAST_BG2_TO, roastBackgroundMix(p), out);
+  return story.trayDark > 0 ? mixInto(out, TRAY_BG2, story.trayDark, out) : out;
 }

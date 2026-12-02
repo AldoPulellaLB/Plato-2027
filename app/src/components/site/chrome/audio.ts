@@ -34,6 +34,8 @@ class AmbientEngine {
   /** Out of the story (other pages, the home sections after it): silent, preference kept. */
   private suspended = false;
   private bed: Bed = "roaster";
+  /** Another sound has the floor (the interview banner): the ambience dips under it. */
+  private ducked = false;
   private suspendTimer = 0;
   /** A gesture has happened, so the context may be created and started. */
   private unlocked = false;
@@ -82,6 +84,13 @@ class AmbientEngine {
   }
 
   /** Ramp to silence and sleep the context while the visitor is outside the story; wake on return. */
+  /** Dip the ambience under another sound (true) or bring it back (false). */
+  duck(on: boolean) {
+    if (this.ducked === on) return;
+    this.ducked = on;
+    this.apply();
+  }
+
   setSuspended(suspended: boolean) {
     if (suspended === this.suspended) return;
     this.suspended = suspended;
@@ -204,7 +213,7 @@ class AmbientEngine {
 
     master.gain.cancelScheduledValues(now);
     master.gain.setValueAtTime(master.gain.value, now);
-    master.gain.setTargetAtTime(audible ? 1 : 0, now, audible ? 0.45 : 0.22);
+    master.gain.setTargetAtTime(audible ? (this.ducked ? 0.12 : 1) : 0, now, audible ? 0.45 : 0.22);
 
     for (const [bed, channel] of this.channels) {
       const g = channel.gain.gain;

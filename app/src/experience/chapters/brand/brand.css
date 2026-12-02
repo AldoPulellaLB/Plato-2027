@@ -1,4 +1,281 @@
-/* Chapter three: the brand (f10 to f12). White, bright and clean. */
+/* Chapter three: the brand (f10a to f12). White, bright and clean. */
+
+/* ================= f10a humble beginnings (interview banner) ================= */
+.ch-f10a__stage {
+  background: var(--bg);
+}
+.ch-f10a__inner {
+  position: relative;
+  height: 100%;
+  --iv-top: calc(var(--ch-top) + clamp(3rem, 7.5svh, 5rem));
+  --iv-pad: clamp(1.5rem, 2.8vw, 3.5rem);
+}
+.ch-f10a__label {
+  position: absolute;
+  top: var(--ch-top);
+  left: 0;
+}
+/* The framed film: content width, as tall as the screen allows. */
+.ch-iv {
+  position: absolute;
+  top: var(--iv-top);
+  left: 0;
+  right: 0;
+  height: min(50.6vw, calc(100svh - var(--iv-top) - clamp(2.5rem, 7svh, 5rem)));
+  transform-origin: 50% 40%;
+  will-change: transform;
+}
+/* The frame's shadow lives under the mask (a clip-path would cut it off) and arrives
+ * as the mask reaches the full frame (--iv-shadow, tweened by the scroll). */
+.ch-iv::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  box-shadow: 2.1rem 2.1rem 4.2rem color-mix(in srgb, var(--plato-ink) 20%, transparent);
+  opacity: var(--iv-shadow, 1);
+  pointer-events: none;
+}
+.ch-iv__mask {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--surface);
+  will-change: clip-path;
+}
+.ch-iv__media {
+  position: absolute;
+  inset: 0;
+  transform-origin: 60% 45%;
+  will-change: transform;
+}
+.ch-iv__video,
+.ch-iv__cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ch-iv__video {
+  background: #000;
+}
+/* The cover holds, then fades to reveal the film; a 30% black wash sits over the film. */
+.ch-iv__cover {
+  transition:
+    opacity 1400ms var(--ease-out-quart),
+    transform 2200ms var(--ease-out-expo);
+}
+.ch-iv__shade {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  transition: opacity 1400ms var(--ease-out-quart);
+}
+.ch-iv[data-playing] .ch-iv__cover {
+  opacity: 0;
+  transform: scale(1.04);
+}
+.ch-iv[data-playing] .ch-iv__shade {
+  opacity: 0.3;
+}
+.ch-iv__hit {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.ch-iv__hit:focus-visible {
+  outline: 2px solid var(--plato-paper);
+  outline-offset: -6px;
+}
+
+/* Top right, once the film runs: pause/play, and the sound state ("Tap for sound"
+ * while muted, live bars once it is on; the whole card toggles the sound). */
+.ch-iv__controls {
+  position: absolute;
+  z-index: 3;
+  top: var(--iv-pad);
+  right: var(--iv-pad);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+.ch-iv__pause {
+  display: grid;
+  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--plato-paper) 18%, transparent);
+  backdrop-filter: blur(10px);
+  color: var(--plato-paper);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition:
+    opacity 700ms var(--ease-out-quart) 400ms,
+    transform 900ms var(--ease-out-expo) 400ms,
+    background-color var(--dur-ui) var(--ease-out-quart);
+}
+.ch-iv[data-playing] .ch-iv__pause {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.ch-iv__pause:hover {
+  background: color-mix(in srgb, var(--plato-paper) 32%, transparent);
+}
+.ch-iv__pause:focus-visible {
+  outline: 2px solid var(--plato-paper);
+  outline-offset: 2px;
+}
+.ch-iv__sound {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 0.9rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--plato-paper) 18%, transparent);
+  backdrop-filter: blur(10px);
+  color: var(--plato-paper);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition:
+    opacity 700ms var(--ease-out-quart) 400ms,
+    transform 900ms var(--ease-out-expo) 400ms;
+}
+.ch-iv[data-playing] .ch-iv__sound {
+  opacity: 1;
+  transform: none;
+}
+.ch-iv__bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 10px;
+}
+.ch-iv__bars > span {
+  width: 2px;
+  height: 3px;
+  border-radius: 1px;
+  background: currentColor;
+  transition: height 300ms var(--ease-out-quart);
+}
+.ch-iv[data-sound] .ch-iv__bars > span {
+  animation: ch-iv-bars 900ms ease-in-out infinite alternate;
+}
+.ch-iv[data-sound] .ch-iv__bars > span:nth-child(2) {
+  animation-delay: -300ms;
+}
+.ch-iv[data-sound] .ch-iv__bars > span:nth-child(3) {
+  animation-delay: -600ms;
+}
+.ch-iv[data-sound] .ch-iv__bars > span:nth-child(4) {
+  animation-delay: -150ms;
+}
+@keyframes ch-iv-bars {
+  from {
+    height: 3px;
+  }
+  to {
+    height: 10px;
+  }
+}
+
+/* The copy, bottom left: dark over the cover, white over the film. */
+.ch-iv__copy {
+  position: absolute;
+  z-index: 3;
+  left: var(--iv-pad);
+  bottom: var(--iv-pad);
+  max-width: min(34rem, 62%);
+  color: var(--plato-ink);
+  pointer-events: none;
+  transition: color 1200ms var(--ease-out-quart);
+}
+.ch-iv[data-playing] .ch-iv__copy {
+  color: #fff;
+}
+.ch-iv__h {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(1.75rem, 2.05vw, 2.6rem);
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+}
+.ch-iv__body {
+  max-width: 27.2rem;
+  margin: clamp(0.9rem, 1.1vw, 1.35rem) 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.02rem, 1.18vw, 1.45rem);
+  line-height: 1.28;
+  text-wrap: pretty;
+}
+.ch-iv__line {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
+}
+.ch-iv__line--cta {
+  margin-top: clamp(1.75rem, 2.8vw, 3.4rem);
+  padding: 0.3rem;
+  margin-left: -0.3rem;
+}
+.ch-iv__in {
+  display: block;
+  transition:
+    transform 1300ms var(--ease-out-expo) calc(var(--i, 0) * 110ms),
+    opacity 900ms var(--ease-out-quart) calc(var(--i, 0) * 110ms);
+}
+.ch-iv__copy[data-armed]:not([data-in]) .ch-iv__in {
+  transform: translateY(105%);
+  opacity: 0;
+  transition-duration: 350ms;
+  transition-delay: 0ms;
+}
+.ch-iv__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem 1.1rem 0.7rem 1.35rem;
+  border-radius: 999px;
+  background: #fff;
+  color: #000;
+  font-family: var(--font-display);
+  font-size: clamp(0.85rem, 0.72vw, 1rem);
+  text-decoration: none;
+  pointer-events: auto;
+  box-shadow: 0 10px 30px -12px color-mix(in srgb, var(--plato-ink) 35%, transparent);
+  transition:
+    transform 1300ms var(--ease-out-expo) calc(var(--i, 0) * 110ms),
+    opacity 900ms var(--ease-out-quart) calc(var(--i, 0) * 110ms),
+    box-shadow 400ms var(--ease-out-quart);
+}
+.ch-iv__cta:hover {
+  box-shadow: 0 16px 34px -12px color-mix(in srgb, var(--plato-ink) 45%, transparent);
+}
+.ch-iv__cta:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
 
 /* ================= f10 the cup family ================= */
 .ch-f10__inner {
@@ -888,6 +1165,40 @@
 
 /* ================= mobile ================= */
 @media (max-width: 819px) {
+  /* Interview banner: a tall card above the bottom controls, copy across its foot. */
+  .ch-f10a__inner {
+    --iv-pad: 1.25rem;
+  }
+  .ch-iv {
+    height: calc(100svh - var(--iv-top) - 6.5rem - env(safe-area-inset-bottom));
+  }
+  .ch-iv__mask {
+    box-shadow: 0.9rem 0.9rem 2.2rem color-mix(in srgb, var(--plato-ink) 18%, transparent);
+  }
+  /* The portrait crop puts the copy over his dark shirt: white text over a soft foot
+   * gradient from the start on phones. */
+  .ch-iv__copy {
+    right: var(--iv-pad);
+    max-width: none;
+    color: #fff;
+  }
+  .ch-iv__media::after {
+    position: absolute;
+    inset: 38% 0 0;
+    content: "";
+    background: linear-gradient(to bottom, transparent, rgb(0 0 0 / 0.55));
+    pointer-events: none;
+  }
+  .ch-iv__cover {
+    object-position: 68% 50%;
+  }
+  .ch-iv__body {
+    font-size: 1rem;
+  }
+  .ch-iv__sound {
+    padding: 0.45rem 0.75rem;
+    font-size: 0.625rem;
+  }
   .ch-cup {
     top: 76%;
     left: var(--mx);
@@ -1102,6 +1413,30 @@
     position: relative;
     top: auto;
   }
+  .ch-f10a__inner {
+    min-height: 100svh;
+    padding: calc(var(--header-h) + 2rem) 0 3rem;
+  }
+  .ch-f10a__label,
+  .ch-iv {
+    position: relative;
+    top: auto;
+  }
+  .ch-iv {
+    height: min(50.6vw, 72svh);
+    margin-top: 2rem;
+  }
+  .ch-iv__cover,
+  .ch-iv__pause,
+  .ch-iv__sound {
+    transition: none;
+  }
+  .ch-iv__cover,
+  .ch-iv__shade,
+  .ch-iv__copy,
+  .ch-iv__in {
+    transition: none;
+  }
   .ch-f10__inner {
     min-height: 100svh;
     padding-top: calc(var(--header-h) + 2rem);
@@ -1185,5 +1520,13 @@
   }
   .ch-panel--intro {
     margin-right: 0;
+  }
+}
+
+/* Reduced motion on phones: the static banner keeps a card tall enough for its copy
+ * (the desktop reduced height above would clip it). */
+@media (prefers-reduced-motion: reduce) and (max-width: 819px) {
+  .ch-iv {
+    height: max(70svh, 30rem);
   }
 }

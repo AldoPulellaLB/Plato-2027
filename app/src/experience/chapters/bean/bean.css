@@ -512,14 +512,22 @@
 /* ================= f04 cooling tray ================= */
 .ch-f04__stage {
   display: flex;
-  align-items: center;
+  align-items: stretch;
 }
+/* The Blank mark sits high on the left; the headline and detail sit low. */
 .ch-f04__copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   width: min(52vw, 50rem);
+  padding: clamp(6rem, 15svh, 10rem) 0 clamp(4rem, 11svh, 8rem);
 }
-.ch-f04__kicker {
-  margin: 0 0 clamp(1.25rem, 3svh, 2rem);
-  color: var(--fg-muted);
+.ch-blank {
+  display: block;
+  width: clamp(7rem, 10.5vw, 12.5rem);
+  height: auto;
+  overflow: visible;
+  color: var(--fg);
 }
 .ch-f04__h {
   margin: 0;
@@ -690,7 +698,13 @@
     padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
   }
   .ch-f04__copy {
+    display: block;
     width: 100%;
+    padding: 0;
+  }
+  .ch-blank {
+    width: 6.5rem;
+    margin-bottom: 1.75rem;
   }
   .ch-f04__h {
     font-size: clamp(2.5rem, 11.5vw, 3.75rem);
@@ -722,6 +736,12 @@
     min-height: 100svh;
     padding-top: calc(var(--header-h) + 2rem);
     padding-bottom: 3rem;
+  }
+  /* Reduced motion: the finished mark, then the copy, in plain flow. */
+  .ch-f04__copy {
+    justify-content: flex-start;
+    gap: 2.5rem;
+    padding: 0;
   }
   .ch-f03__inner {
     display: grid;

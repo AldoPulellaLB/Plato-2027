@@ -65,7 +65,7 @@ const SLOW_FRAME_MS = 20;
 const SLOW_FRAMES = 30;
 const DPR_STEP = 0.25;
 
-const ALL_FRAMES: FrameId[] = ["f01", "f02", "f03", "f04", "f05", "f06", "f07", "f08", "f09", "f10", "f11", "f12", "f13", "f14"];
+const ALL_FRAMES: FrameId[] = ["f01", "f02", "f03", "f04", "f05", "f06", "f07", "f08", "f09", "f10a", "f10", "f11", "f12", "f13", "f14"];
 
 export function createEngine(container: HTMLElement, modules: SceneModule[]): Engine {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

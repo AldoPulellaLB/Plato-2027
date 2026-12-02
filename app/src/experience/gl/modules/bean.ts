@@ -13,7 +13,7 @@
 // tumble jitter, the tray arm, smoke and steam, dust) read ctx.time.
 import * as THREE from "three";
 
-import { FIRST_CRACK_AT, roastBackground } from "../../story";
+import { FIRST_CRACK_AT, roastBackground, story } from "../../story";
 import type { FrameId } from "../../story";
 import type { FrameView, GLContext, SceneModule } from "../engine";
 import { createBeanGeometry, loadBeanTextures } from "../lib/bean";
@@ -409,7 +409,9 @@ export function createBeanModule(): SceneModule {
       const u = grade.material.uniforms;
       u.uRoast.value.set(_bg[0] / 255, _bg[1] / 255, _bg[2] / 255);
       u.uAspect.value = state.aspect;
-      u.uVignette.value = vignette;
+      // Over the tray's near-black ground (story.trayDark) the vignette's pull toward the
+      // page colour would bury the tray, so it eases off while the page is dipped.
+      u.uVignette.value = vignette * (1 - 0.5 * story.trayDark);
       u.uCentre.value.set(cur.sx, cur.sy);
       u.uDip.value = bell(b, 3, 0.07) * 0.5 + bell(b, 4.5, 0.1) * 0.92;
       u.uCoffee.value = b >= 7 ? range(b - 7, 0.9, 1) : 0;

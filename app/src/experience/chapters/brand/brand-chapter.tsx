@@ -4,6 +4,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 
+import { Mic, Pause, Play } from "lucide-react";
+
+import { ambient } from "@/components/site/chrome/audio";
 import { GhostHeadline } from "@/components/site/text/reveal";
 import { PlatoSymbol, Wordmark } from "@/components/site/wordmark";
 import { Frame } from "@/experience/frame";
@@ -27,10 +30,335 @@ import "./brand.css";
 export function BrandChapter() {
   return (
     <div className="ch-chapter ch-brand" data-chapter="brand" id="brand">
+      <Interview />
       <CupFamily />
       <Stores />
       <TakeHome />
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Frame 10a: humble beginnings (the interview banner)                 */
+
+const INTERVIEW = {
+  url: "https://www.youtube.com/watch?v=w31UR7ia-1Y",
+  video: "/assets/interview/interview.mp4",
+  videoMobile: "/assets/interview/interview-mobile.mp4",
+  cover: "/assets/interview/interview-cover.webp",
+  coverMobile: "/assets/interview/interview-cover-mobile.webp",
+};
+/** Seconds the cover holds once the banner is in view, before the film takes over. */
+const COVER_HOLD = 3000;
+const FADE_IN = 900;
+const FADE_OUT = 450;
+
+function Interview() {
+  const ref = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [sound, setSound] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const soundRef = useRef(false);
+  const playingRef = useRef(false);
+  /** The visitor pressed pause: nothing restarts the film until they press play. */
+  const userPausedRef = useRef(false);
+  /** Reduced motion: the film never starts or restarts on its own. */
+  const reducedRef = useRef(false);
+  const fadeTimer = useRef(0);
+
+  // Volume ramps by hand on a timer (animation frames stop in a background tab;
+  // iOS ignores volume and simply unmutes/mutes).
+  const fadeVolume = (to: number, ms: number, done?: () => void) => {
+    const v = videoRef.current;
+    if (!v) return;
+    window.clearInterval(fadeTimer.current);
+    const from = v.volume;
+    const t0 = performance.now();
+    const step = () => {
+      const k = Math.min(1, (performance.now() - t0) / ms);
+      v.volume = from + (to - from) * k * k * (3 - 2 * k);
+      if (k >= 1) {
+        window.clearInterval(fadeTimer.current);
+        done?.();
+      }
+    };
+    fadeTimer.current = window.setInterval(step, 25);
+    step();
+  };
+
+  /** May the film (re)start by itself here? Not once paused by hand, nor under reduced motion unless sound is on. */
+  const mayAutoplay = () => !userPausedRef.current && (!reducedRef.current || soundRef.current);
+
+  const reveal = () => {
+    const v = videoRef.current;
+    if (!v || playingRef.current || document.hidden) return;
+    playingRef.current = true;
+    v.currentTime = 0;
+    void v.play().then(
+      () => setPlaying(true),
+      () => {
+        playingRef.current = false;
+      },
+    );
+  };
+
+  const soundOff = (fast = false) => {
+    const v = videoRef.current;
+    if (!soundRef.current || !v) return;
+    soundRef.current = false;
+    setSound(false);
+    ambient().duck(false);
+    fadeVolume(0, fast ? 200 : FADE_OUT, () => {
+      if (soundRef.current) return;
+      v.muted = true;
+      // Reduced motion: the film only ran because they asked to hear it.
+      if (reducedRef.current) v.pause();
+    });
+  };
+
+  const soundOn = () => {
+    const v = videoRef.current;
+    if (!v) return;
+    soundRef.current = true;
+    userPausedRef.current = false;
+    setSound(true);
+    setPaused(false);
+    ambient().duck(true);
+    v.volume = 0;
+    v.muted = false;
+    if (!playingRef.current) reveal();
+    else if (v.paused) void v.play().catch(() => undefined);
+    fadeVolume(1, FADE_IN);
+  };
+
+  const togglePause = () => {
+    const v = videoRef.current;
+    if (!v) return;
+    if (v.paused) {
+      userPausedRef.current = false;
+      setPaused(false);
+      void v.play().catch(() => undefined);
+    } else {
+      userPausedRef.current = true;
+      setPaused(true);
+      soundOff(true);
+      v.pause();
+    }
+  };
+
+  // Load as the banner approaches; after it has been in view for COVER_HOLD the
+  // cover fades and the film plays (muted, looping). Leaving mutes it; out of
+  // sight it pauses. Reduced motion: no autoplay, the click plays it with sound.
+  useEffect(() => {
+    const el = ref.current;
+    const v = videoRef.current;
+    const card = el?.querySelector<HTMLElement>(".ch-iv");
+    if (!el || !v || !card) return;
+    reducedRef.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const mobile = window.matchMedia("(max-width: 819px)").matches;
+    let timer = 0;
+    /** The card's last visible share, so a returning tab knows what to do. */
+    let ratio = 0;
+    const holdCover = () => {
+      if (playingRef.current || reducedRef.current || timer || document.hidden) return;
+      timer = window.setTimeout(() => {
+        timer = 0;
+        reveal();
+      }, COVER_HOLD);
+    };
+    const stopHold = () => {
+      window.clearTimeout(timer);
+      timer = 0;
+    };
+
+    const load = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting || v.src) return;
+        v.src = mobile ? INTERVIEW.videoMobile : INTERVIEW.video;
+        v.preload = "auto";
+        v.load();
+        load.disconnect();
+      },
+      { rootMargin: "150% 0px" },
+    );
+    load.observe(card);
+
+    const watch = new IntersectionObserver(
+      ([e]) => {
+        const r = e.intersectionRatio;
+        ratio = r;
+        if (r >= 0.85) {
+          if (!playingRef.current) holdCover();
+          else if (v.paused && mayAutoplay()) void v.play().catch(() => undefined);
+        } else {
+          stopHold();
+          if (r < 0.5) soundOff(true);
+          if (r === 0 && !v.paused) v.pause();
+        }
+      },
+      { threshold: [0, 0.5, 0.85] },
+    );
+    watch.observe(card);
+
+    const onVisibility = () => {
+      if (document.hidden) {
+        stopHold();
+        soundOff(true);
+        v.pause();
+      } else if (!playingRef.current) {
+        if (ratio >= 0.85) holdCover();
+      } else if (ratio >= 0.5 && v.paused && mayAutoplay()) {
+        void v.play().catch(() => undefined);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      stopHold();
+      load.disconnect();
+      watch.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.clearInterval(fadeTimer.current);
+      if (soundRef.current) ambient().duck(false);
+      soundRef.current = false;
+    };
+    // The handlers only touch refs and stable setters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Motion: the card opens from a small rounded window to the full frame as the
+  // section scrolls in, the picture settles inside it, the copy rises line by line.
+  useScrollScene(ref, ({ el, gsap, ScrollTrigger, reduced }) => {
+    if (reduced) return;
+    const frame = el.closest("section")!;
+    const mask = el.querySelector<HTMLElement>(".ch-iv__mask");
+    const media = el.querySelector<HTMLElement>(".ch-iv__media");
+    const card = el.querySelector<HTMLElement>(".ch-iv");
+    const label = el.querySelector(".ch-label");
+    const copy = el.querySelector(".ch-iv__copy");
+    const stopReveal = revealOn(ScrollTrigger, [label, copy], frame, "top 12%");
+
+    const open = gsap.timeline({
+      defaults: { ease: "none" },
+      scrollTrigger: { trigger: frame, start: "top bottom", end: "top top", scrub: 0.6 },
+    });
+    open
+      .fromTo(
+        mask,
+        { clipPath: "inset(16% 22% 16% 22% round 28px)" },
+        { clipPath: "inset(0% 0% 0% 0% round 0px)", ease: "power2.inOut" },
+        0,
+      )
+      .fromTo(media, { scale: 1.32 }, { scale: 1.06 }, 0)
+      .fromTo(card, { y: () => 0.1 * window.innerHeight }, { y: 0 }, 0)
+      // The frame's shadow arrives as the mask reaches the full frame.
+      .fromTo(card, { "--iv-shadow": 0 }, { "--iv-shadow": 1, duration: 0.25 }, 0.75);
+
+    // While pinned the picture keeps drifting in; on the way out the card eases back.
+    const hold = gsap.timeline({
+      defaults: { ease: "none" },
+      scrollTrigger: { trigger: frame, start: "top top", end: "bottom top", scrub: 0.6 },
+    });
+    hold
+      .fromTo(media, { scale: 1.06 }, { scale: 1, duration: 0.45, immediateRender: false }, 0)
+      .to(card, { scale: 0.94, y: () => -0.06 * window.innerHeight, duration: 0.55 }, 0.45);
+
+    return () => {
+      stopReveal();
+      open.scrollTrigger?.kill();
+      open.kill();
+      hold.scrollTrigger?.kill();
+      hold.kill();
+      for (const n of [mask, media, card]) n?.removeAttribute("style");
+    };
+  });
+
+  return (
+    <Frame className="ch-frame ch-f10a" id="f10a" stageClassName="ch-stage ch-f10a__stage">
+      <div className="ch-f10a__inner" ref={ref}>
+        <ChapterLabel chapter="brand" className="ch-f10a__label" />
+        <div className="ch-iv" data-playing={playing ? "" : undefined} data-sound={sound ? "" : undefined}>
+          <div className="ch-iv__mask">
+            <div className="ch-iv__media">
+              <video
+                aria-hidden="true"
+                className="ch-iv__video"
+                loop
+                muted
+                playsInline
+                preload="none"
+                ref={videoRef}
+                tabIndex={-1}
+              />
+              <img
+                alt="Stephan Bredell, CEO and co-founder of Platō Coffee"
+                className="ch-iv__cover"
+                decoding="async"
+                height={1300}
+                loading="lazy"
+                sizes="(max-width: 819px) 100vw, 92vw"
+                src={INTERVIEW.cover}
+                srcSet={`${INTERVIEW.coverMobile} 1280w, ${INTERVIEW.cover} 2567w`}
+                width={2567}
+              />
+              <div aria-hidden="true" className="ch-iv__shade" />
+            </div>
+            <button
+              aria-label="Interview sound"
+              aria-pressed={sound}
+              className="ch-iv__hit"
+              onClick={() => (sound ? soundOff() : soundOn())}
+              type="button"
+            />
+            <div className="ch-iv__controls">
+              <button
+                aria-label={paused ? "Play the interview film" : "Pause the interview film"}
+                className="ch-iv__pause"
+                onClick={togglePause}
+                tabIndex={playing ? 0 : -1}
+                type="button"
+              >
+                {paused ? (
+                  <Play aria-hidden="true" size={14} strokeWidth={1.8} />
+                ) : (
+                  <Pause aria-hidden="true" size={14} strokeWidth={1.8} />
+                )}
+              </button>
+              <span aria-hidden="true" className="ch-iv__sound">
+                <span className="ch-iv__bars">
+                  <span />
+                  <span />
+                  <span />
+                  <span />
+                </span>
+                <span className="ch-iv__sound-text">{sound ? "Sound on" : "Tap for sound"}</span>
+              </span>
+            </div>
+            <div className="ch-iv__copy">
+              <h2 className="ch-iv__h">
+                <span className="ch-iv__line" style={{ "--i": 0 } as CSSProperties}>
+                  <span className="ch-iv__in">Humble beginnings.</span>
+                </span>
+              </h2>
+              <p className="ch-iv__body">
+                <span className="ch-iv__line" style={{ "--i": 1 } as CSSProperties}>
+                  <span className="ch-iv__in">
+                    The Inside Show sits with Stephan Bredell is the CEO and Co-founder of Platō Coffee. What began
+                    in 2019 as a container café has blossomed into 150+ locations.
+                  </span>
+                </span>
+              </p>
+              <span className="ch-iv__line ch-iv__line--cta" style={{ "--i": 2 } as CSSProperties}>
+                <a className="ch-iv__cta ch-iv__in" href={INTERVIEW.url} rel="noopener noreferrer" target="_blank">
+                  Watch the full interview
+                  <Mic aria-hidden="true" size={18} strokeWidth={1.6} />
+                </a>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Frame>
   );
 }
 
@@ -90,7 +418,6 @@ function CupFamily() {
   return (
     <Frame className="ch-frame ch-f10" id="f10" stageClassName="ch-stage ch-f10__stage">
       <div className="ch-f10__inner" ref={ref}>
-        <ChapterLabel chapter="brand" className="ch-f10__label" />
         <div className="ch-f10__head">
           <GhostHeadline className="t-statement ch-f10__h">
             A different colour for every size.
