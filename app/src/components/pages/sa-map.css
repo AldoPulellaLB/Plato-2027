@@ -1,0 +1,237 @@
+/* Our Story map (sa-map.tsx): a vintage print of South Africa with the cafés on it. */
+.sa-map {
+  --sa-ink: #3d352c;
+  --sa-ink-soft: #7a6a58;
+  --sa-pin: var(--plato-green);
+  margin-top: clamp(28px, 3.2vw, 48px);
+}
+.sa-map figure {
+  margin: 0;
+}
+.sa-map__sheet {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  background: #a4c1aa;
+  box-shadow:
+    0 1px 0 color-mix(in srgb, var(--plato-ink) 8%, transparent),
+    0 30px 60px -32px color-mix(in srgb, var(--plato-ink) 40%, transparent);
+}
+.sa-map__art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.sa-map__labels,
+.sa-map__pins {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sa-map__labels {
+  pointer-events: none;
+}
+.sa-map__labels > span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+}
+.sa-map__country {
+  font-family: var(--font-sans);
+  font-size: clamp(0.5rem, 0.62vw, 0.7rem);
+  font-weight: 500;
+  letter-spacing: 0.42em;
+  text-transform: uppercase;
+  color: var(--sa-ink-soft);
+  opacity: 0.75;
+}
+.sa-map__sea {
+  font-family: var(--font-sans);
+  font-size: clamp(0.5rem, 0.6vw, 0.68rem);
+  font-style: italic;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: #4f6d58;
+  opacity: 0.8;
+}
+.sa-map__town {
+  padding-left: 0.85em;
+  font-family: var(--font-sans);
+  font-size: clamp(0.55rem, 0.66vw, 0.74rem);
+  font-style: italic;
+  color: var(--sa-ink-soft);
+  transform: translate(0, -50%) !important;
+}
+.sa-map__town::before {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 3px;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 50%;
+  background: var(--sa-ink-soft);
+  content: "";
+}
+.sa-map__town[data-side="l"] {
+  padding: 0 0.85em 0 0;
+  transform: translate(-100%, -50%) !important;
+}
+.sa-map__town[data-side="l"]::before {
+  left: auto;
+  right: 0;
+}
+
+/* Pins: a green dot in a paper ring; the name on hover or focus. */
+.sa-pin {
+  position: absolute;
+  width: 0;
+  height: 0;
+  outline: none;
+}
+.sa-pin__dot {
+  position: absolute;
+  left: -5px;
+  top: -5px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid #f8f1e1;
+  border-radius: 50%;
+  background: var(--sa-pin);
+  box-shadow: 0 2px 5px color-mix(in srgb, var(--plato-ink) 35%, transparent);
+  transform: scale(0);
+  transition: transform 700ms var(--ease-out-back, cubic-bezier(0.34, 1.56, 0.64, 1)) calc(var(--n) * 70ms + 200ms);
+}
+.sa-map[data-shown] .sa-pin__dot {
+  transform: scale(1);
+}
+.sa-pin__dot::after {
+  position: absolute;
+  inset: -2px;
+  border: 1px solid var(--sa-pin);
+  border-radius: 50%;
+  content: "";
+  opacity: 0;
+}
+.sa-map[data-shown] .sa-pin__dot::after {
+  animation: sa-ping 1400ms var(--ease-out-quart) calc(var(--n) * 70ms + 200ms) 1 both;
+}
+@keyframes sa-ping {
+  0% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(3.2);
+  }
+}
+.sa-pin__label {
+  position: absolute;
+  z-index: 2;
+  bottom: 12px;
+  left: 50%;
+  display: grid;
+  gap: 2px;
+  padding: 7px 10px 6px;
+  border-radius: 4px;
+  background: #fbf6ea;
+  box-shadow: 0 8px 22px -10px color-mix(in srgb, var(--plato-ink) 45%, transparent);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  pointer-events: none;
+  transition:
+    opacity 220ms var(--ease-out-quart),
+    transform 320ms var(--ease-out-expo);
+}
+.sa-pin:hover,
+.sa-pin:focus-visible {
+  z-index: 3;
+}
+.sa-pin:hover .sa-pin__label,
+.sa-pin:focus-visible .sa-pin__label {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.sa-pin:focus-visible .sa-pin__dot {
+  outline: 2px solid var(--sa-ink);
+  outline-offset: 2px;
+}
+.sa-pin__name {
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  line-height: 1.1;
+  color: var(--sa-ink);
+}
+.sa-pin__meta {
+  font-size: 0.625rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--sa-ink-soft);
+}
+.sa-map__main .sa-pin__dot {
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border-width: 1.5px;
+}
+
+/* The title cartouche, in the Indian Ocean. */
+.sa-map__cartouche {
+  position: absolute;
+  right: 4.5%;
+  bottom: 7%;
+  display: grid;
+  justify-items: center;
+  gap: 0.45em;
+  color: var(--sa-ink);
+  pointer-events: none;
+}
+.sa-map__title {
+  font-family: var(--font-display);
+  font-size: clamp(1.1rem, 2.3vw, 2.4rem);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+.sa-map__sub {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  font-size: clamp(0.55rem, 0.75vw, 0.82rem);
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+.sa-map__rule {
+  width: 2.6em;
+  height: 1px;
+  background: currentColor;
+}
+.sa-map__coords {
+  font-size: clamp(0.5rem, 0.62vw, 0.72rem);
+  letter-spacing: 0.14em;
+}
+.sa-map__caption {
+  margin-top: 12px;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--fg-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sa-pin__dot {
+    transform: none;
+    transition: none;
+  }
+  .sa-map[data-shown] .sa-pin__dot::after {
+    animation: none;
+  }
+}

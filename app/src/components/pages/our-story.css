@@ -643,3 +643,13 @@
     animation: none;
   }
 }
+
+/* The 150 entry carries the map of the cafés, across the body and media columns. */
+.os-tl__map {
+  grid-column: 3 / -1;
+}
+@media (max-width: 860px) {
+  .os-tl__map {
+    grid-column: 2;
+  }
+}

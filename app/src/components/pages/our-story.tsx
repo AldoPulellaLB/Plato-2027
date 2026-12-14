@@ -10,6 +10,7 @@ import { PlatoSymbol } from "@/components/site/wordmark";
 import { ensureGsap, prefersReducedMotion } from "@/lib/motion/smooth";
 import { BRANCHES, CONTACT, STORE_COUNT, STORY } from "@/lib/site";
 
+import { PlatoMap } from "./sa-map";
 import { DrawRule, PageLink, Rise, useHeroReveal, useParallax } from "./shared";
 import "./our-story.css";
 
@@ -215,14 +216,14 @@ function Timeline() {
       year: "2019",
       title: "Café #1 opens in Irene.",
       text: "The first Platō, on the corner of Nelmapius and Main Avenue in Irene, Pretoria.",
-      image: { src: "/assets/stores/container.webp", w: 2000, h: 1333, alt: "The first Platō in Irene" },
+      image: { src: "/assets/stores/irene-main.jpg", w: 1726, h: 1124, alt: "The first Platō in Irene: a timber container café on the lawn" },
     },
     {
       when: "15 July 2020",
       year: "2020",
       title: "Café #2: Rustenburg.",
       text: "The second café opens on Kock Street, in North West.",
-      image: null,
+      image: { src: "/assets/stores/rustenburg.webp", w: 2000, h: 1335, alt: "Platō Rustenburg: a white gabled café and a shaded courtyard under a tree" },
     },
     {
       when: "2022 to 2023",
@@ -238,13 +239,14 @@ function Timeline() {
       title: `About ${STORE_COUNT} locations across South Africa.`,
       text: "Accessible, community-driven spaces where quality and connection matter.",
       image: null,
+      map: true,
     },
     {
       when: "London",
       year: "LDN",
       title: "Norton Folgate, Bishopsgate.",
       text: "Platō, in London.",
-      image: null,
+      image: { src: "/assets/stores/london.webp", w: 2000, h: 1125, alt: "Platō London on Norton Folgate: the wordmark over a glass shopfront" },
     },
   ];
 
@@ -300,6 +302,11 @@ function Timeline() {
                   </ul>
                 ) : null}
               </Rise>
+              {"map" in e && e.map ? (
+                <div className="os-tl__map">
+                  <PlatoMap />
+                </div>
+              ) : null}
               {e.image ? (
                 <div className={`os-tl__media os-tl__media--${i % 2 === 0 ? "a" : "b"}`}>
                   <RevealMedia className="os-tl__frame pg-frame" delay={160}>
